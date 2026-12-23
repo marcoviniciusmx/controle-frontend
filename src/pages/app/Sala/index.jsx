@@ -3,12 +3,17 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useWebSocket } from '../../../hooks/useWebSocket.js';
 import { useGyroscope } from '../../../hooks/useGyroscope.js';
 import { useAuth } from '../../../context/AuthContext.jsx';
+import ApresentadorView from './components/ApresentadorView.jsx';
+import JogadorView from './components/JogadorView.jsx';
 
 export default function Sala() {
   const [codigo, setCodigo] = useState('');
   const [papel, setPapel] = useState('apresentador');
   const [entrou, setEntrou] = useState(false);
   const [status, setStatus] = useState('Aguardando conexão…');
+  const [modo, setModo] = useState('apresentacao');
+  const [slide, setSlide] = useState(0);
+  const [tiros, setTiros] = useState(0);
   const [giro, setGiro] = useState({ gamma: 0, beta: 0 });
   const navegar = useNavigate();
   const { token, autenticado } = useAuth();
@@ -16,6 +21,9 @@ export default function Sala() {
   papelRef.current = papel;
   const codigoRef = useRef(codigo);
   codigoRef.current = codigo;
+  const modoRef = useRef(modo);
+  modoRef.current = modo;
+  const ultimoAvancoRef = useRef(0);
 
   const url = entrou
     ? `${window.location.protocol === 'https:' ? 'wss' : 'ws'}://${window.location.host}/ws?token=${token || ''}`
@@ -23,8 +31,23 @@ export default function Sala() {
 
   const { conectado, enviar } = useWebSocket(url, (msg) => {
     if (msg.tipo === 'sala-pronta') setStatus('Conectado à sala.');
-    if (msg.tipo === 'giroscopio') setGiro(msg.dados || { gamma: 0, beta: 0 });
-    if (msg.tipo === 'toque') setStatus(`Toque recebido: ${msg.dados?.acao || ''}`);
+    if (msg.tipo === 'giroscopio') {
+      const dados = msg.dados || { gamma: 0, beta: 0 };
+      setGiro(dados);
+      if (papelRef.current === 'apresentador' && modoRef.current === 'apresentacao') {
+        const agora = Date.now();
+        if (dados.gamma > 25 && agora - ultimoAvancoRef.current > 1500) {
+          ultimoAvancoRef.current = agora;
+          setSlide((s) => (s + 1) % 3);
+        }
+      }
+    }
+    if (msg.tipo === 'toque') {
+      if (papelRef.current === 'apresentador' && modoRef.current === 'jogo') {
+        setTiros((t) => t + 1);
+      }
+      setStatus(`Toque recebido: ${msg.dados?.acao || ''}`);
+    }
   });
 
   useEffect(() => {
@@ -34,7 +57,7 @@ export default function Sala() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entrou, conectado]);
 
-  const { suportado } = useGyroscope((dados) => {
+  const { suportado, precisaPermissao, ativar } = useGyroscope((dados) => {
     setGiro(dados);
     if (entrou && conectado) enviar('giroscopio', dados);
   });
@@ -89,18 +112,25 @@ export default function Sala() {
               Entrar na sala
             </button>
           </form>
+        ) : papel === 'apresentador' ? (
+          <ApresentadorView modo={modo} setModo={setModo} slide={slide} inclinacao={giro.gamma || 0} tiros={tiros} />
         ) : (
-          <div className="mt-8 rounded-2xl border border-[#1c2436] bg-[#0b0f1a] p-6">
-            <p className="text-sm text-[#9aa6bd]">Status: {status}</p>
-            <p className="mt-1 text-sm">
-              Conexão: {conectado ? 'conectado' : 'desconectado'} · Papel: {papel}
-            </p>
-            <p className="mt-4 text-sm">
-              Giroscópio: {suportado ? 'disponível' : 'não detectado'}. Gamma: {giro.gamma.toFixed(1)}°, beta: {giro.beta.toFixed(1)}°
-            </p>
+          <JogadorView
+            suportado={suportado}
+            precisaPermissao={precisaPermissao}
+            ativar={ativar}
+            giro={giro}
+            conectado={conectado}
+            enviar={enviar}
+          />
+        )}
+
+        {entrou && (
+          <div className="mt-4 flex items-center justify-between rounded-2xl border border-[#1c2436] bg-[#0b0f1a] px-5 py-3 text-sm">
+            <span className="text-[#9aa6bd]">Status: {status} · Conexão: {conectado ? 'conectado' : 'desconectado'}</span>
             <button
               onClick={() => setEntrou(false)}
-              className="mt-6 rounded-full border border-[#1c2436] px-5 py-2 text-sm hover:border-[#22d3ee]"
+              className="rounded-full border border-[#1c2436] px-4 py-2 text-sm hover:border-[#22d3ee]"
             >
               Trocar de sala
             </button>
