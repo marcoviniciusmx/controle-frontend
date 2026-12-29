@@ -23,7 +23,7 @@ export default function Login() {
         body: JSON.stringify({ email, senha }),
       });
       salvarToken(dados.token);
-      navegar('/sala');
+      navegar('/tela');
     } catch (e) {
       setErro(e.message);
     } finally {
