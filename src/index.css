@@ -2,13 +2,19 @@
 
 @theme {
   --color-fundo: #05070d;
-  --color-superficie: #0b0f1a;
+  --color-superficie: #1d1f24;
   --color-linha: #1c2436;
   --color-texto: #e8ecf4;
   --color-suave: #9aa6bd;
   --color-azul: #2563eb;
   --color-ciano: #22d3ee;
   --color-ciano-escuro: #0e7490;
+  /* Console: novo sistema visual */
+  --color-carvao: #121316;
+  --color-elevada: #2a2d34;
+  --color-contorno: #3d414a;
+  --color-claro: #f5f3ee;
+  --color-apoio: #b4b2ac;
   --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
