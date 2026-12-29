@@ -39,6 +39,7 @@ export default function Celular() {
   const [telaConectada, setTelaConectada] = useState(true);
   const [problema, setProblema] = useState(null);
   const marcador = useRef(null);
+  const diagnostico = useRef(null);
 
   const { conectado, enviar } = useWebSocket({
     ativo: !problema,
@@ -65,8 +66,13 @@ export default function Celular() {
     },
   });
 
-  const { estado, ativar, calibrar } = useGyroscope((movimento) => {
+  const { estado, ativar, calibrar } = useGyroscope((movimento, pegada) => {
     enviar('movimento', movimento);
+    if (diagnostico.current && pegada !== undefined) {
+      const vertical = movimento.y < -5 ? 'subindo' : movimento.y > 5 ? 'descendo' : 'no meio';
+      const horizontal = movimento.x < -5 ? 'esquerda' : movimento.x > 5 ? 'direita' : 'centro';
+      diagnostico.current.textContent = `${pegada === 0 ? 'Em pé' : 'Deitado'}, ${vertical}, ${horizontal}`;
+    }
     if (marcador.current) {
       const x = Math.max(-1, Math.min(1, movimento.x / 35));
       marcador.current.style.left = `${50 + x * 42}%`;
@@ -153,6 +159,10 @@ export default function Celular() {
       <BotaoGrande secundario onClick={calibrar} disabled={estado === 'calibrando'}>
         Recentralizar
       </BotaoGrande>
+      {/* Fase de testes: ajuda a relatar o que o celular entendeu. Remover na etapa 3. */}
+      <p className="mt-4 text-sm text-apoio">
+        <span ref={diagnostico}>Em pé</span> (versão {__VERSAO__})
+      </p>
     </Mensagem>
   );
 }
