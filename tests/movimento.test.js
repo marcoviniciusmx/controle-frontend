@@ -7,6 +7,7 @@ import {
   lerInclinacao,
   relativoAoCentro,
 } from '../src/lib/movimento.js';
+import { segurar } from './aparelho.js';
 
 const perto = (real, esperado) =>
   assert.ok(Math.abs(real - esperado) < 0.01, `esperava ${esperado}, veio ${real}`);
@@ -59,30 +60,77 @@ describe('relativoAoCentro', () => {
   });
 });
 
-describe('criarDetectorDePegada', () => {
-  it('reconhece em pé e deitado para os dois lados, mesmo com a tela travada', () => {
-    assert.equal(criarDetectorDePegada()(45, 0, 0, 0), 0);
-    assert.equal(criarDetectorDePegada()(0, -60, 0, 0), 90);
-    assert.equal(criarDetectorDePegada()(0, 60, 0, 0), 270);
+/** Segura cada pose por um tempo, como a mão faria, e devolve a última leitura. */
+function criarMao({ anguloTela = 0 } = {}) {
+  const detector = criarDetectorDePegada();
+  let agora = 0;
+  let centro = null;
+  return function fazer(pose, { ms = 1500, recentrar = false } = {}) {
+    let pegada;
+    const sensor = segurar(pose);
+    for (let t = 0; t < ms; t += 20) pegada = detector(sensor, (agora += 20), anguloTela);
+    const leitura = lerInclinacao(sensor.beta, sensor.gamma, pegada);
+    if (recentrar || !centro) centro = leitura;
+    return { pegada, ...relativoAoCentro(leitura, centro) };
+  };
+}
+
+describe('direções a partir da posição da mão', () => {
+  // levantar 0 é a tela para o teto, apontando para o PC como controle remoto.
+  for (const repouso of [0, 20, 45, 75]) {
+    for (const pegada of [0, 90, 270]) {
+      it(`pegada ${pegada}, repouso a ${repouso} graus`, () => {
+        const mao = criarMao({ anguloTela: pegada });
+        mao({ pegada, levantar: repouso });
+        const conferir = (pose, eixo, sinal) => {
+          const r = mao({ pegada, levantar: repouso, ...pose });
+          assert.equal(r.pegada, pegada, `perdeu a pegada em ${JSON.stringify(pose)}`);
+          assert.ok(r[eixo] * sinal > 15, `${JSON.stringify(pose)} deu ${JSON.stringify(r)}`);
+        };
+        conferir({ levantar: repouso + 30 }, 'y', -1); // apontar para cima: sobe
+        conferir({ levantar: repouso - 30 }, 'y', 1); // apontar para baixo: desce
+        // Quase na vertical, tombar vira girar como uma porta: não é inclinação.
+        if (repouso <= 45) {
+          conferir({ tombar: 40 }, 'x', 1);
+          conferir({ tombar: -40 }, 'x', -1);
+        }
+        if (repouso >= 45) {
+          conferir({ volante: 45 }, 'x', 1);
+          conferir({ volante: -45 }, 'x', -1);
+        }
+      });
+    }
+  }
+
+  it('com a tela travada, reconhece quem passa de em pé para deitado', () => {
+    for (const repouso of [0, 45]) {
+      for (const pegada of [90, 270]) {
+        const mao = criarMao();
+        assert.equal(mao({ levantar: repouso }).pegada, 0);
+        assert.equal(mao({ pegada, levantar: repouso }).pegada, pegada);
+        assert.equal(mao({ levantar: repouso }).pegada, 0);
+      }
+    }
   });
 
-  it('na mesa, usa a rotação da tela', () => {
-    assert.equal(criarDetectorDePegada()(2, 3, 0, 90), 90);
-    assert.equal(criarDetectorDePegada()(2, 3, 0, -90), 270);
+  it('já começa deitado, com a tela travada, se o celular estiver levantado', () => {
+    assert.equal(criarMao()({ pegada: 90, levantar: 45 }).pegada, 90);
+    assert.equal(criarMao()({ pegada: 270, levantar: 45 }).pegada, 270);
   });
 
-  it('troca quando a pessoa deita o celular e o mantém assim', () => {
-    const observar = criarDetectorDePegada({ duracaoMs: 500 });
-    observar(45, 0, 0);
-    assert.equal(observar(0, -60, 100), 0);
-    assert.equal(observar(0, -60, 650), 90);
+  it('exagerar na inclinação lateral não troca a pegada', () => {
+    for (const pegada of [0, 90, 270]) {
+      const mao = criarMao({ anguloTela: pegada });
+      mao({ pegada });
+      const r = mao({ pegada, tombar: 65 }, { ms: 3000 });
+      assert.equal(r.pegada, pegada);
+      assert.ok(r.x > 50);
+    }
   });
 
-  it('não troca ao inclinar bastante durante o jogo', () => {
-    const observar = criarDetectorDePegada({ duracaoMs: 500 });
-    observar(0, -60, 0);
-    // Volante girado 50 graus por vários segundos.
-    for (let t = 100; t < 4000; t += 100) assert.equal(observar(50, -80, t), 90);
+  it('a pessoa pode se virar aos poucos', () => {
+    const mao = criarMao();
+    for (let virar = 0; virar <= 180; virar += 10) assert.equal(mao({ levantar: 10, virar }).pegada, 0);
   });
 });
 

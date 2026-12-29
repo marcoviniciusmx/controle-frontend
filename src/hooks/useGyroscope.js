@@ -63,7 +63,7 @@ export function useGyroscope(aoMover) {
       if (evento.beta == null || evento.gamma == null) return;
       clearTimeout(semSensor);
       const agora = performance.now();
-      const pegada = detectorRef.current(evento.beta, evento.gamma, agora, anguloDaTela());
+      const pegada = detectorRef.current(evento, agora, anguloDaTela());
       const leitura = lerInclinacao(evento.beta, evento.gamma, pegada);
 
       // Virou o celular (em pé para deitado, por exemplo): acha um novo centro sozinho.
@@ -81,7 +81,7 @@ export function useGyroscope(aoMover) {
       }
       if (agora - ultimoEnvio < INTERVALO_MS) return;
       ultimoEnvio = agora;
-      aoMoverRef.current?.(relativoAoCentro(leitura, centroRef.current));
+      aoMoverRef.current?.(relativoAoCentro(leitura, centroRef.current), pegada);
     }
 
     window.addEventListener('deviceorientation', ler);
