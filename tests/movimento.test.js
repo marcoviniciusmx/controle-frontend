@@ -2,6 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   criarCalibrador,
+  criarDetectorDePegada,
   diferencaAngular,
   lerInclinacao,
   relativoAoCentro,
@@ -44,12 +45,44 @@ describe('lerInclinacao', () => {
 describe('relativoAoCentro', () => {
   it('desconta a posição calibrada e arredonda', () => {
     const centro = { lateral: 5, frontal: 40 };
-    assert.deepEqual(relativoAoCentro({ lateral: 25.04, frontal: 30 }, centro), { x: 20, y: -10 });
+    assert.deepEqual(relativoAoCentro({ lateral: 25.04, frontal: 30 }, centro), { x: 20, y: 10 });
+  });
+
+  it('levantar o celular sobe a nave (y negativo)', () => {
+    const centro = { lateral: 0, frontal: 40 };
+    assert.equal(relativoAoCentro({ lateral: 0, frontal: 60 }, centro).y, -20);
   });
 
   it('não salta ao passar de 180 graus', () => {
     assert.equal(diferencaAngular(-175, 175), 10);
     assert.equal(diferencaAngular(175, -175), -10);
+  });
+});
+
+describe('criarDetectorDePegada', () => {
+  it('reconhece em pé e deitado para os dois lados, mesmo com a tela travada', () => {
+    assert.equal(criarDetectorDePegada()(45, 0, 0, 0), 0);
+    assert.equal(criarDetectorDePegada()(0, -60, 0, 0), 90);
+    assert.equal(criarDetectorDePegada()(0, 60, 0, 0), 270);
+  });
+
+  it('na mesa, usa a rotação da tela', () => {
+    assert.equal(criarDetectorDePegada()(2, 3, 0, 90), 90);
+    assert.equal(criarDetectorDePegada()(2, 3, 0, -90), 270);
+  });
+
+  it('troca quando a pessoa deita o celular e o mantém assim', () => {
+    const observar = criarDetectorDePegada({ duracaoMs: 500 });
+    observar(45, 0, 0);
+    assert.equal(observar(0, -60, 100), 0);
+    assert.equal(observar(0, -60, 650), 90);
+  });
+
+  it('não troca ao inclinar bastante durante o jogo', () => {
+    const observar = criarDetectorDePegada({ duracaoMs: 500 });
+    observar(0, -60, 0);
+    // Volante girado 50 graus por vários segundos.
+    for (let t = 100; t < 4000; t += 100) assert.equal(observar(50, -80, t), 90);
   });
 });
 

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { criarCalibrador, lerInclinacao, relativoAoCentro } from '../lib/movimento.js';
+import { criarCalibrador, criarDetectorDePegada, lerInclinacao, relativoAoCentro } from '../lib/movimento.js';
 
 const INTERVALO_MS = 33; // cerca de 30 envios por segundo
 const ESPERA_SENSOR_MS = 2500;
@@ -18,6 +18,7 @@ export function useGyroscope(aoMover) {
   const aoMoverRef = useRef(aoMover);
   const centroRef = useRef(null);
   const calibradorRef = useRef(null);
+  const detectorRef = useRef(null);
   const ouvindo = estado === 'calibrando' || estado === 'ativo';
 
   useEffect(() => {
@@ -27,6 +28,7 @@ export function useGyroscope(aoMover) {
   const calibrar = useCallback(() => {
     centroRef.current = null;
     calibradorRef.current = criarCalibrador();
+    detectorRef.current = criarDetectorDePegada();
     setEstado('calibrando');
   }, []);
 
@@ -53,6 +55,7 @@ export function useGyroscope(aoMover) {
   useEffect(() => {
     if (!ouvindo) return undefined;
     let ultimoEnvio = 0;
+    let pegadaAnterior = null;
     // Sem leitura nenhuma: computador, ou navegador com o sensor desligado.
     const semSensor = setTimeout(() => setEstado('indisponivel'), ESPERA_SENSOR_MS);
 
@@ -60,7 +63,16 @@ export function useGyroscope(aoMover) {
       if (evento.beta == null || evento.gamma == null) return;
       clearTimeout(semSensor);
       const agora = performance.now();
-      const leitura = lerInclinacao(evento.beta, evento.gamma, anguloDaTela());
+      const pegada = detectorRef.current(evento.beta, evento.gamma, agora, anguloDaTela());
+      const leitura = lerInclinacao(evento.beta, evento.gamma, pegada);
+
+      // Virou o celular (em pé para deitado, por exemplo): acha um novo centro sozinho.
+      if (pegadaAnterior !== null && pegada !== pegadaAnterior) {
+        centroRef.current = null;
+        calibradorRef.current = criarCalibrador({ duracaoMs: 300 });
+        aoMoverRef.current?.({ x: 0, y: 0 });
+      }
+      pegadaAnterior = pegada;
 
       if (!centroRef.current) {
         centroRef.current = calibradorRef.current(leitura, agora);
