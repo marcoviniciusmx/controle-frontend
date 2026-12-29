@@ -55,7 +55,7 @@ export default function Hero() {
             via WebSocket e giroscópio.
           </p>
           <div className="anim-entrada mt-8 flex flex-wrap gap-3" style={{ animationDelay: '0.3s' }}>
-            <Link to="/cadastro" className="rounded-full bg-[#2563eb] px-6 py-3 font-medium text-white transition hover:bg-[#1d4ed8]">
+            <Link to="/tela" className="rounded-full bg-[#2563eb] px-6 py-3 font-medium text-white transition hover:bg-[#1d4ed8]">
               Começar agora
             </Link>
             <Link to="/login" className="rounded-full border border-[#1c2436] px-6 py-3 font-medium text-[#e8ecf4] transition hover:border-[#22d3ee]">
